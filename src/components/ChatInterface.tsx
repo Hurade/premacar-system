@@ -2147,8 +2147,42 @@ const ChatInterface: React.FC = () => {
                       <MoreVertical className="w-5 h-5" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-48 p-2 bg-slate-900 border-slate-700" align="end">
+                  <PopoverContent
+                    side="bottom"
+                    align="end"
+                    collisionPadding={8}
+                    className="w-64 max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto p-2 bg-slate-900 border-slate-700 z-[100]"
+                  >
                     <div className="space-y-1">
+                      {isMobile && (
+                        <>
+                          <div className="px-2 py-1 text-[11px] font-medium text-slate-500">Status</div>
+                          <div className="grid grid-cols-3 gap-1 pb-2">
+                            <button
+                              onClick={() => handleStatusChange('nina')}
+                              className={`flex flex-col items-center gap-1 px-2 py-2 rounded-md text-xs ${activeChat.status === 'nina' ? 'bg-violet-500/20 text-violet-300' : 'text-slate-400 hover:bg-slate-800'}`}
+                            >
+                              <Bot className="w-4 h-4" />
+                              {sdrName}
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange('human')}
+                              className={`flex flex-col items-center gap-1 px-2 py-2 rounded-md text-xs ${activeChat.status === 'human' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:bg-slate-800'}`}
+                            >
+                              <User className="w-4 h-4" />
+                              Humano
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange('paused')}
+                              className={`flex flex-col items-center gap-1 px-2 py-2 rounded-md text-xs ${activeChat.status === 'paused' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:bg-slate-800'}`}
+                            >
+                              <Pause className="w-4 h-4" />
+                              Pausado
+                            </button>
+                          </div>
+                          <div className="h-px bg-slate-800 my-1"></div>
+                        </>
+                      )}
                       <button
                         onClick={() => handleExportConversation(activeChat)}
                         className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-slate-100 rounded-md transition-colors"
