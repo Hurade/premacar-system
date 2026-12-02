@@ -438,7 +438,16 @@ const ChatInterface: React.FC = () => {
   };
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+    const container = messagesContainerRef.current;
+    if (!container) {
+      messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
+      return;
+    }
+
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior,
+    });
   }, []);
 
   const latestActiveMessageId = activeChat?.messages[activeChat.messages.length - 1]?.id ?? null;
@@ -446,7 +455,10 @@ const ChatInterface: React.FC = () => {
   useEffect(() => {
     autoScrolledConversationId.current = null;
     isAtBottomRef.current = true;
-  }, [selectedChatId]);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => scrollToBottom('auto'));
+    });
+  }, [selectedChatId, scrollToBottom]);
 
   useEffect(() => {
     if (!activeChat?.id) {
@@ -1240,7 +1252,7 @@ const ChatInterface: React.FC = () => {
             </a>
           )}
           {hasCaption && (
-            <p className="mt-1.5 leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+            <p className="mt-1.5 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
           )}
         </div>
       );
@@ -1352,7 +1364,7 @@ const ChatInterface: React.FC = () => {
         <div className="mb-1">
           <video controls src={msg.mediaUrl} className="rounded-lg max-w-full max-h-72 border border-slate-700/50" />
           {hasCaption && (
-            <p className="mt-1.5 leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+            <p className="mt-1.5 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
           )}
         </div>
       ) : (
@@ -1423,7 +1435,7 @@ const ChatInterface: React.FC = () => {
       }
     }
 
-    return <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>;
+    return <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>;
   };
 
   if (loading) {
@@ -2007,7 +2019,7 @@ const ChatInterface: React.FC = () => {
                 <Button
                   variant="ghost" 
                   size="icon" 
-                  className={`text-slate-400 hover:text-slate-100 ${activeChat.status === 'nina' ? 'bg-violet-500/20 text-violet-400' : ''}`}
+                  className={`hidden md:flex text-slate-400 hover:text-slate-100 ${activeChat.status === 'nina' ? 'bg-violet-500/20 text-violet-400' : ''}`}
                   onClick={() => handleStatusChange('nina')}
                   title={`Ativar ${sdrName} (IA)`}
                 >
@@ -2016,7 +2028,7 @@ const ChatInterface: React.FC = () => {
                 <Button 
                   variant="ghost" 
                   size="icon" 
-                  className={`text-slate-400 hover:text-slate-100 ${activeChat.status === 'human' ? 'bg-emerald-500/20 text-emerald-400' : ''}`}
+                  className={`hidden md:flex text-slate-400 hover:text-slate-100 ${activeChat.status === 'human' ? 'bg-emerald-500/20 text-emerald-400' : ''}`}
                   onClick={() => handleStatusChange('human')}
                   title="Assumir conversa"
                 >
@@ -2025,7 +2037,7 @@ const ChatInterface: React.FC = () => {
                 <Button 
                   variant="ghost" 
                   size="icon" 
-                  className={`text-slate-400 hover:text-slate-100 ${activeChat.status === 'paused' ? 'bg-amber-500/20 text-amber-400' : ''}`}
+                  className={`hidden md:flex text-slate-400 hover:text-slate-100 ${activeChat.status === 'paused' ? 'bg-amber-500/20 text-amber-400' : ''}`}
                   onClick={() => handleStatusChange('paused')}
                   title="Pausar conversa"
                 >
@@ -2035,7 +2047,7 @@ const ChatInterface: React.FC = () => {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`text-slate-400 hover:text-slate-100 ${showProfileInfo ? 'bg-slate-800 text-cyan-400' : ''}`}
+                  className={`hidden md:flex text-slate-400 hover:text-slate-100 ${showProfileInfo ? 'bg-slate-800 text-cyan-400' : ''}`}
                   onClick={() => setShowProfileInfo(!showProfileInfo)}
                   title="Ver Informações"
                 >
@@ -2044,7 +2056,7 @@ const ChatInterface: React.FC = () => {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`text-slate-400 hover:text-slate-100 ${showCopilot ? 'bg-purple-500/20 text-purple-400' : ''}`}
+                  className={`hidden md:flex text-slate-400 hover:text-slate-100 ${showCopilot ? 'bg-purple-500/20 text-purple-400' : ''}`}
                   onClick={() => setShowCopilot(!showCopilot)}
                   title="Copiloto IA"
                 >
@@ -2057,7 +2069,7 @@ const ChatInterface: React.FC = () => {
                       variant="ghost"
                       size="icon"
                       title="Transferir conexão"
-                      className="text-slate-400 hover:text-slate-100"
+                      className="hidden md:flex text-slate-400 hover:text-slate-100"
                     >
                       <Repeat className="w-5 h-5" />
                     </Button>
@@ -2089,7 +2101,7 @@ const ChatInterface: React.FC = () => {
                       variant="ghost"
                       size="icon"
                       title="Transferir atendimento"
-                      className="text-slate-400 hover:text-slate-100"
+                      className="hidden md:flex text-slate-400 hover:text-slate-100"
                     >
                       <Users className="w-5 h-5" />
                     </Button>
@@ -2214,7 +2226,7 @@ const ChatInterface: React.FC = () => {
                   ? container.scrollHeight - container.scrollTop - container.clientHeight <= 80
                   : true;
               }}
-              className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar relative z-0"
+              className="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 md:space-y-6 custom-scrollbar relative z-0 overscroll-contain"
             >
               {priorHistoryError && (
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-rose-900/50 bg-rose-950/30 px-4 py-3 text-xs text-rose-300">
@@ -2342,7 +2354,7 @@ const ChatInterface: React.FC = () => {
                                   Comentário interno{msg.senderName ? ` — ${msg.senderName}` : ''}
                                 </span>
                               </div>
-                              <div className="px-4 py-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-100 text-sm leading-relaxed italic">
+                              <div className="w-fit max-w-full px-4 py-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-100 text-sm leading-relaxed italic whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                                 {msg.content}
                               </div>
                               <span className="text-[10px] text-slate-500 mt-1">{msg.timestamp}</span>
@@ -2350,9 +2362,9 @@ const ChatInterface: React.FC = () => {
                           </div>
                         ) : (
                         <div className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'} group animate-in fade-in slide-in-from-bottom-2 duration-300 min-w-0`}>
-                          <div className={`flex flex-col max-w-[75%] min-w-0 ${isOutgoing ? 'items-end' : 'items-start'}`}>
+                          <div className={`flex flex-col max-w-[88%] md:max-w-[75%] min-w-0 ${isOutgoing ? 'items-end' : 'items-start'}`}>
                             <div
-                              className={`px-5 py-3 rounded-2xl shadow-md relative text-sm leading-relaxed min-w-0 ${
+                              className={`w-fit max-w-full px-3 md:px-5 py-2.5 md:py-3 rounded-2xl shadow-md relative text-sm leading-relaxed min-w-0 break-words [overflow-wrap:anywhere] ${
                                 isOutgoing
                                   ? msg.fromType === 'nina'
                                     ? 'bg-gradient-to-br from-violet-600 to-purple-700 text-white rounded-tr-sm shadow-violet-900/20'
@@ -2393,9 +2405,9 @@ const ChatInterface: React.FC = () => {
                               <span className="text-[10px] text-slate-500 font-medium">{msg.timestamp}</span>
                               {isOutgoing && (
                                 msg.status === 'failed' ? <span title="Falha no envio — não chegou ao WhatsApp"><AlertCircle className="w-3.5 h-3.5 text-red-500" /></span> :
-                                msg.status === 'read' ? <CheckCheck className="w-3.5 h-3.5 text-cyan-500" /> :
-                                msg.status === 'delivered' ? <CheckCheck className="w-3.5 h-3.5 text-slate-500" /> :
-                                <Check className="w-3.5 h-3.5 text-slate-500" />
+                                msg.status === 'read' ? <span title="Lida"><CheckCheck className="w-3.5 h-3.5 text-cyan-500" /></span> :
+                                msg.status === 'delivered' ? <span title="Entregue"><CheckCheck className="w-3.5 h-3.5 text-slate-500" /></span> :
+                                <span title="Enviada ao provedor; aguardando confirmação de entrega"><Check className="w-3.5 h-3.5 text-slate-500" /></span>
                               )}
                               <Popover>
                                 <PopoverTrigger asChild>
@@ -2493,7 +2505,7 @@ const ChatInterface: React.FC = () => {
                 onTemplateSent={refetchWindow}
               />
             ) : (
-              <div className={`p-4 border-t backdrop-blur-sm z-10 relative ${isInternalMode ? 'bg-amber-950/60 border-amber-800/40' : 'bg-slate-900/90 border-slate-800'}`}>
+              <div className={`p-2 md:p-4 border-t backdrop-blur-sm z-10 relative ${isInternalMode ? 'bg-amber-950/60 border-amber-800/40' : 'bg-slate-900/90 border-slate-800'}`}>
                 {/* Reply preview strip */}
                 {replyingTo && (
                   <div className="mb-2 flex items-center justify-between gap-2 pl-3 pr-2 py-2 border-l-2 border-cyan-500 bg-slate-800/60 rounded-r-lg">
@@ -2572,7 +2584,7 @@ const ChatInterface: React.FC = () => {
                     {/* Emoji picker */}
                     <Popover open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
                       <PopoverTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" title="Emojis" className="text-slate-400 hover:text-slate-100 rounded-full">
+                        <Button type="button" variant="ghost" size="icon" title="Emojis" className="hidden sm:inline-flex text-slate-400 hover:text-slate-100 rounded-full">
                           <Smile className="w-5 h-5" />
                         </Button>
                       </PopoverTrigger>
@@ -2619,7 +2631,7 @@ const ChatInterface: React.FC = () => {
                         size="icon"
                         title={signatureEnabled ? 'Remover assinatura' : 'Adicionar assinatura'}
                         onClick={() => setSignatureEnabled(!signatureEnabled)}
-                        className={`rounded-full transition-colors ${signatureEnabled ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-400 hover:text-cyan-400'}`}
+                        className={`hidden sm:inline-flex rounded-full transition-colors ${signatureEnabled ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-400 hover:text-cyan-400'}`}
                       >
                         <PenLine className="w-5 h-5" />
                       </Button>
@@ -3135,7 +3147,7 @@ const ChatInterface: React.FC = () => {
                   {messageInfoFor.status === 'read' ? 'Lida'
                     : messageInfoFor.status === 'delivered' ? 'Entregue'
                     : messageInfoFor.status === 'failed' ? 'Falhou — não chegou ao WhatsApp'
-                    : 'Enviada'}
+                    : 'Enviada ao provedor — aguardando confirmação de entrega'}
                 </span>
               </div>
               <div className="flex justify-between border-b border-slate-800 pb-2">

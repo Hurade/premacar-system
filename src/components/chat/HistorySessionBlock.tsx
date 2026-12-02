@@ -63,7 +63,7 @@ function renderHistoryMessageContent(msg: UIMessage) {
     );
   }
 
-  return <span className="whitespace-pre-wrap break-words">{msg.content}</span>;
+  return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</span>;
 }
 
 interface HistorySessionBlockProps {
@@ -118,9 +118,9 @@ export function HistorySessionBlock({ session, muted = false }: HistorySessionBl
                 const isOutgoing = msg.direction === MessageDirection.OUTGOING;
                 return (
                   <div key={msg.id} className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`flex flex-col max-w-[75%] ${isOutgoing ? 'items-end' : 'items-start'}`}>
+                    <div className={`flex flex-col max-w-[88%] md:max-w-[75%] min-w-0 ${isOutgoing ? 'items-end' : 'items-start'}`}>
                       <div
-                        className={`px-4 py-2 rounded-2xl text-sm leading-relaxed ${muted ? 'opacity-70' : 'opacity-90'} ${
+                        className={`w-fit max-w-full px-3 md:px-4 py-2 rounded-2xl text-sm leading-relaxed break-words [overflow-wrap:anywhere] ${muted ? 'opacity-70' : 'opacity-90'} ${
                           isOutgoing
                             ? msg.fromType === 'nina'
                               ? 'bg-violet-700/60 text-white rounded-tr-sm'
