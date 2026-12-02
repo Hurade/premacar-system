@@ -169,8 +169,9 @@ export const MobileSidebar = ({
                 ease: "easeInOut",
               }}
               className={cn(
-                "fixed h-[100dvh] w-[100vw] inset-0 bg-slate-950 p-6 sm:p-10 z-[100] flex flex-col justify-between",
-                className
+                "fixed h-[100dvh] w-[100vw] inset-0 p-6 sm:p-10 z-[100] flex flex-col justify-between",
+                className,
+                "bg-slate-950 backdrop-blur-none"
               )}
             >
               <div
