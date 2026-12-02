@@ -95,23 +95,17 @@ serve(async (req) => {
   try {
     const body = (await req.json()) as IngestBody;
     if (body.action === "reembed_missing") {
-      let lastId: string | null = null;
+      const { data: batch, error: selectError } = await supabase
+        .from("wiki_articles")
+        .select("id, title, description, steps, observations")
+        .eq("is_active", true)
+        .is("embedding", null)
+        .order("id")
+        .limit(EMBEDDING_BATCH_SIZE);
+      if (selectError) throw selectError;
+
       let reembedded = 0;
-
-      while (true) {
-        let query = supabase
-          .from("wiki_articles")
-          .select("id, title, description, steps, observations")
-          .eq("is_active", true)
-          .is("embedding", null)
-          .order("id")
-          .limit(EMBEDDING_BATCH_SIZE);
-        if (lastId) query = query.gt("id", lastId);
-
-        const { data: batch, error: selectError } = await query;
-        if (selectError) throw selectError;
-        if (!batch?.length) break;
-
+      if (batch?.length) {
         const texts = batch.map((article) =>
           [
             article.title,
@@ -138,16 +132,22 @@ serve(async (req) => {
         const updateError = updates.find((result) => result.error)?.error;
         if (updateError) throw updateError;
 
-        reembedded += updates.reduce(
+        reembedded = updates.reduce(
           (count, result) => count + (result.data?.length ?? 0),
           0,
         );
-        lastId = batch[batch.length - 1].id;
       }
+
+      const { count: remaining, error: countError } = await supabase
+        .from("wiki_articles")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true)
+        .is("embedding", null);
+      if (countError) throw countError;
 
       return new Response(JSON.stringify({
         success: true,
-        counts: { reembedded },
+        counts: { reembedded, remaining: remaining ?? 0 },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

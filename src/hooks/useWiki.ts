@@ -194,14 +194,32 @@ export function useWikiAsk() {
 export function useWikiReindexEmbeddings() {
   return useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke('wiki-ingest', {
-        body: { action: 'reembed_missing' },
-      })
-      if (error) throw error
-      if (!data?.success) {
-        throw new Error(data?.error || 'A reindexação não foi concluída.')
+      let reembedded = 0
+      let remaining = 1
+
+      while (remaining > 0) {
+        const { data, error } = await supabase.functions.invoke('wiki-ingest', {
+          body: { action: 'reembed_missing' },
+        })
+        if (error) throw error
+        if (!data?.success) {
+          throw new Error(data?.error || 'A reindexação não foi concluída.')
+        }
+
+        const batchCount = data.counts?.reembedded
+        const nextRemaining = data.counts?.remaining
+        if (!Number.isInteger(batchCount) || !Number.isInteger(nextRemaining)) {
+          throw new Error('A resposta da reindexação veio incompleta.')
+        }
+        if (batchCount === 0 && nextRemaining > 0) {
+          throw new Error('A reindexação não avançou; verifique o gateway de embeddings.')
+        }
+
+        reembedded += batchCount
+        remaining = nextRemaining
       }
-      return data as { success: true; counts: { reembedded: number } }
+
+      return { counts: { reembedded } }
     },
     onSuccess: ({ counts }) => {
       if (counts.reembedded === 0) {

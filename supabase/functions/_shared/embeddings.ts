@@ -12,6 +12,7 @@
 
 export const EMBEDDING_MODEL = 'intfloat/multilingual-e5-large';
 export const EMBEDDING_DIMENSIONS = 1024;
+const EMBEDDING_REQUEST_TIMEOUT_MS = 20_000;
 
 type EmbeddingInputType = 'query' | 'passage';
 
@@ -30,6 +31,9 @@ export async function generateEmbedding(text: string, inputType: EmbeddingInputT
 export async function generateEmbeddingsBatch(texts: string[], inputType: EmbeddingInputType = 'passage'): Promise<(number[] | null)[]> {
   if (texts.length === 0) return [];
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), EMBEDDING_REQUEST_TIMEOUT_MS);
+
   try {
     const { url, secret } = getGatewayConfig();
     const response = await fetch(`${url}/v1/embeddings`, {
@@ -39,6 +43,7 @@ export async function generateEmbeddingsBatch(texts: string[], inputType: Embedd
         'x-gateway-secret': secret,
       },
       body: JSON.stringify({ input: texts, input_type: inputType }),
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -53,7 +58,13 @@ export async function generateEmbeddingsBatch(texts: string[], inputType: Embedd
     });
     return texts.map((_, i) => byIndex.get(i) || null);
   } catch (err) {
-    console.error('[Embeddings] Exception:', err);
+    if (controller.signal.aborted) {
+      console.error(`[Embeddings] Gateway request timed out after ${EMBEDDING_REQUEST_TIMEOUT_MS}ms`);
+    } else {
+      console.error('[Embeddings] Exception:', err);
+    }
     return texts.map(() => null);
+  } finally {
+    clearTimeout(timeout);
   }
 }

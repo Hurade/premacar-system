@@ -23,6 +23,17 @@ interface AskBody {
   history?: AIProviderMessage[];
 }
 
+interface WikiMatch {
+  id: string;
+  source_id: string;
+  title: string;
+  area: string;
+  system: string;
+  description: string;
+  steps: string[];
+  similarity?: number;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -51,31 +62,74 @@ serve(async (req) => {
     }
 
     const resolvedArea = body.agent === 'tutor' ? (body.area ?? null) : AGENT_AREA[body.agent];
+    const { count: activeArticleCount, error: activeCountError } = await supabase
+      .from('wiki_articles')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_active', true);
+    if (activeCountError) throw activeCountError;
+    const { count: embeddedArticleCount, error: embeddedCountError } = await supabase
+      .from('wiki_articles')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .not('embedding', 'is', null);
+    if (embeddedCountError) throw embeddedCountError;
 
-    const embedding = await generateEmbedding(body.question, 'query');
+    let matches: WikiMatch[] = [];
+
     if (
-      !embedding ||
-      embedding.length !== EMBEDDING_DIMENSIONS ||
-      embedding.some((value) => !Number.isFinite(value))
+      (activeArticleCount ?? 0) > 0 &&
+      embeddedArticleCount === activeArticleCount
     ) {
-      console.error('[WikiAsk] Não foi possível gerar um embedding válido para a pergunta.');
-      return new Response(JSON.stringify({
-        success: false,
-        error: 'A busca na base de conhecimento está temporariamente indisponível. Tente novamente em alguns minutos.',
-      }), {
-        status: 503,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      const embedding = await generateEmbedding(body.question, 'query');
+      if (
+        embedding &&
+        embedding.length === EMBEDDING_DIMENSIONS &&
+        embedding.every((value) => Number.isFinite(value))
+      ) {
+        const { data, error: matchError } = await supabase.rpc('match_wiki_articles', {
+          query_embedding: embedding,
+          match_threshold: 0.75,
+          match_count: 6,
+          p_area: resolvedArea,
+        });
+        if (matchError) {
+          console.error('[WikiAsk] Erro em match_wiki_articles:', matchError);
+        } else {
+          matches = data || [];
+        }
+      } else {
+        console.warn('[WikiAsk] Embedding indisponível; usando busca textual da Wiki.');
+      }
+    } else {
+      console.warn('[WikiAsk] Indexação vetorial incompleta; usando busca textual da Wiki.');
     }
 
-    const { data, error: matchError } = await supabase.rpc('match_wiki_articles', {
-      query_embedding: embedding,
-      match_threshold: 0.75,
-      match_count: 6,
-      p_area: resolvedArea,
-    });
-    if (matchError) throw matchError;
-    const matches = data || [];
+    if (matches.length === 0) {
+      const { data, error: searchError } = await supabase.rpc('search_wiki_articles', {
+        p_query: body.question,
+        p_area: resolvedArea,
+        p_system: null,
+        p_limit: 6,
+      });
+      if (searchError) throw searchError;
+      const searchResults = data || [];
+      if (searchResults.length > 0) {
+        const { data: articleDetails, error: detailsError } = await supabase
+          .from('wiki_articles')
+          .select('id, source_id, title, area, system, description, steps')
+          .in('id', searchResults.map((article) => article.id));
+        if (detailsError) throw detailsError;
+
+        const detailsById = new Map<string, WikiMatch>();
+        for (const article of articleDetails || []) {
+          detailsById.set(article.id, article);
+        }
+        matches = searchResults.flatMap((result) => {
+          const article = detailsById.get(result.id);
+          return article ? [article] : [];
+        });
+      }
+    }
     const isGap = matches.length === 0;
 
     const { data: provider } = await supabase
