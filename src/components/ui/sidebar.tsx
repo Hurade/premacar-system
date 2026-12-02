@@ -147,10 +147,15 @@ export const MobileSidebar = ({
         {...props}
       >
         <div className="flex items-center justify-between z-20 w-full">
-          <Menu
-            className="text-slate-200 cursor-pointer hover:text-cyan-400 transition-colors"
-            onClick={() => setOpen(!open)}
-          />
+          <button
+            type="button"
+            aria-label={open ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={open}
+            className="w-11 h-11 -ml-3 inline-flex items-center justify-center text-slate-200 hover:text-cyan-400 transition-colors rounded-lg"
+            onClick={() => setOpen((current) => !current)}
+          >
+            <Menu className="w-6 h-6" />
+          </button>
           <NotificationBell />
         </div>
         <AnimatePresence>
@@ -164,7 +169,7 @@ export const MobileSidebar = ({
                 ease: "easeInOut",
               }}
               className={cn(
-                "fixed h-full w-full inset-0 bg-slate-950 p-10 z-[100] flex flex-col justify-between",
+                "fixed h-[100dvh] w-[100vw] inset-0 bg-slate-950 p-6 sm:p-10 z-[100] flex flex-col justify-between",
                 className
               )}
             >
