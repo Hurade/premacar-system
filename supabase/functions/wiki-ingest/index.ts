@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { generateEmbeddingsBatch } from "../_shared/embeddings.ts";
+import { EMBEDDING_DIMENSIONS, generateEmbeddingsBatch } from "../_shared/embeddings.ts";
 import { requireAdmin } from "../_shared/auth.ts";
 
 const corsHeaders = {
@@ -11,6 +11,24 @@ const corsHeaders = {
 const EMBEDDING_BATCH_SIZE = 20;
 const VALID_FILES = ['comercial', 'institucional', 'suporte', 'cs'] as const;
 type WikiFile = typeof VALID_FILES[number];
+
+function assertValidEmbeddingBatch(
+  embeddings: (number[] | null)[],
+  expectedCount: number,
+): asserts embeddings is number[][] {
+  if (
+    embeddings.length !== expectedCount ||
+    embeddings.some((embedding) =>
+      !embedding ||
+      embedding.length !== EMBEDDING_DIMENSIONS ||
+      embedding.some((value) => !Number.isFinite(value))
+    )
+  ) {
+    throw new Error(
+      `O gateway não retornou ${expectedCount} embeddings válidos de ${EMBEDDING_DIMENSIONS} dimensões.`,
+    );
+  }
+}
 
 interface SourceArticle {
   id: string;
@@ -52,8 +70,9 @@ interface SourceModule {
   articleIds: string[];
 }
 interface IngestBody {
-  file: WikiFile;
-  data: {
+  action?: "reembed_missing";
+  file?: WikiFile;
+  data?: {
     articles?: SourceArticle[];
     quiz?: SourceQuiz[];
     roleplays?: SourceRoleplay[];
@@ -75,13 +94,73 @@ serve(async (req) => {
 
   try {
     const body = (await req.json()) as IngestBody;
-    if (!body.file || !VALID_FILES.includes(body.file)) {
-      return new Response(JSON.stringify({ success: false, error: `file deve ser um de: ${VALID_FILES.join(', ')}` }), {
+    if (body.action === "reembed_missing") {
+      let lastId: string | null = null;
+      let reembedded = 0;
+
+      while (true) {
+        let query = supabase
+          .from("wiki_articles")
+          .select("id, title, description, steps, observations")
+          .eq("is_active", true)
+          .is("embedding", null)
+          .order("id")
+          .limit(EMBEDDING_BATCH_SIZE);
+        if (lastId) query = query.gt("id", lastId);
+
+        const { data: batch, error: selectError } = await query;
+        if (selectError) throw selectError;
+        if (!batch?.length) break;
+
+        const texts = batch.map((article) =>
+          [
+            article.title,
+            article.description,
+            (article.steps || []).join("\n"),
+            (article.observations || []).join("\n"),
+          ]
+            .filter(Boolean)
+            .join("\n")
+        );
+        const embeddings = await generateEmbeddingsBatch(texts, "passage");
+        assertValidEmbeddingBatch(embeddings, batch.length);
+
+        const updates = await Promise.all(
+          batch.map((article, index) =>
+            supabase
+              .from("wiki_articles")
+              .update({ embedding: embeddings[index] })
+              .eq("id", article.id)
+              .is("embedding", null)
+              .select("id")
+          ),
+        );
+        const updateError = updates.find((result) => result.error)?.error;
+        if (updateError) throw updateError;
+
+        reembedded += updates.reduce(
+          (count, result) => count + (result.data?.length ?? 0),
+          0,
+        );
+        lastId = batch[batch.length - 1].id;
+      }
+
+      return new Response(JSON.stringify({
+        success: true,
+        counts: { reembedded },
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (!body.file || !VALID_FILES.includes(body.file) || !body.data) {
+      return new Response(JSON.stringify({
+        success: false,
+        error: `file deve ser um de: ${VALID_FILES.join(', ')} e data é obrigatório`,
+      }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const { file, data } = body;
+    const { file, data } = body as Required<Pick<IngestBody, "file" | "data">>;
     const warnings: string[] = [];
 
     // 1) Artigos — upsert por source_id, embedding gerado em lotes.
@@ -94,6 +173,7 @@ serve(async (req) => {
           .filter(Boolean).join('\n')
       );
       const embeddings = await generateEmbeddingsBatch(texts, 'passage');
+      assertValidEmbeddingBatch(embeddings, batch.length);
 
       for (let idx = 0; idx < batch.length; idx++) {
         const a = batch[idx];

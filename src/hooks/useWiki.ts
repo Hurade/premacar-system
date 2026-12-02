@@ -191,6 +191,32 @@ export function useWikiAsk() {
   })
 }
 
+export function useWikiReindexEmbeddings() {
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('wiki-ingest', {
+        body: { action: 'reembed_missing' },
+      })
+      if (error) throw error
+      if (!data?.success) {
+        throw new Error(data?.error || 'A reindexação não foi concluída.')
+      }
+      return data as { success: true; counts: { reembedded: number } }
+    },
+    onSuccess: ({ counts }) => {
+      if (counts.reembedded === 0) {
+        toast.info('Todos os artigos ativos já estão indexados.')
+      } else {
+        toast.success(`${counts.reembedded} artigo(s) reindexado(s) para a busca da IA.`)
+      }
+    },
+    onError: (error: Error) => {
+      console.error('[Wiki] Falha ao reindexar embeddings:', error)
+      toast.error(`Não foi possível reindexar a Wiki: ${error.message}`)
+    },
+  })
+}
+
 export function useWikiFeedback() {
   const { user } = useAuth()
   return useMutation({

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { generateEmbedding } from "../_shared/embeddings.ts";
+import { EMBEDDING_DIMENSIONS, generateEmbedding } from "../_shared/embeddings.ts";
 import { callAIProvider, type AIProviderMessage, type AIProviderRow } from "../_shared/ai-providers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { buildWikiAskSystemPrompt, type WikiAgent } from "../_shared/wiki-prompts.ts";
@@ -53,17 +53,29 @@ serve(async (req) => {
     const resolvedArea = body.agent === 'tutor' ? (body.area ?? null) : AGENT_AREA[body.agent];
 
     const embedding = await generateEmbedding(body.question, 'query');
-    let matches: any[] = [];
-    if (embedding) {
-      const { data, error } = await supabase.rpc('match_wiki_articles', {
-        query_embedding: embedding,
-        match_threshold: 0.75,
-        match_count: 6,
-        p_area: resolvedArea,
+    if (
+      !embedding ||
+      embedding.length !== EMBEDDING_DIMENSIONS ||
+      embedding.some((value) => !Number.isFinite(value))
+    ) {
+      console.error('[WikiAsk] Não foi possível gerar um embedding válido para a pergunta.');
+      return new Response(JSON.stringify({
+        success: false,
+        error: 'A busca na base de conhecimento está temporariamente indisponível. Tente novamente em alguns minutos.',
+      }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-      if (error) console.error('[WikiAsk] Erro em match_wiki_articles:', error);
-      else matches = data || [];
     }
+
+    const { data, error: matchError } = await supabase.rpc('match_wiki_articles', {
+      query_embedding: embedding,
+      match_threshold: 0.75,
+      match_count: 6,
+      p_area: resolvedArea,
+    });
+    if (matchError) throw matchError;
+    const matches = data || [];
     const isGap = matches.length === 0;
 
     const { data: provider } = await supabase

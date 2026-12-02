@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { LoaderCircle, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useWikiSearch } from '@/hooks/useWiki'
+import RoleGate from '@/components/RoleGate'
+import { useWikiReindexEmbeddings, useWikiSearch } from '@/hooks/useWiki'
 import { AREA_OPTIONS, SYSTEM_OPTIONS } from '@/types/wiki'
 import { ArticleCard } from './ArticleCard'
 
@@ -21,9 +23,24 @@ export function BaseConhecimento() {
   }
 
   const { data: results, isLoading } = useWikiSearch(debouncedQuery, area, system)
+  const reindex = useWikiReindexEmbeddings()
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <RoleGate allowedRoles={['admin']} hideOnDenied>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => reindex.mutate()}
+            disabled={reindex.isPending}
+          >
+            {reindex.isPending && <LoaderCircle className="animate-spin" />}
+            {reindex.isPending ? 'Reindexando busca da IA...' : 'Reindexar busca da IA'}
+          </Button>
+        </RoleGate>
+      </div>
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
