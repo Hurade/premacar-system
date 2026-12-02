@@ -139,13 +139,13 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
           .from('user_roles')
           .select('role')
           .eq('user_id', currentUser.id)
-          .maybeSingle(),
+          .limit(1),
         supabase
           .from('team_members')
           .select('id, role, status, name')
           .eq('user_id', currentUser.id)
           .eq('status', 'active')
-          .maybeSingle(),
+          .limit(1),
       ]);
 
       if (roleResult.error) {
@@ -155,24 +155,24 @@ export const UserRoleProvider = ({ children }: { children: ReactNode }) => {
         console.error('Error fetching team member by user ID:', teamByUserIdResult.error);
       }
 
-      let teamMemberData = teamByUserIdResult.data;
+      let teamMemberData = teamByUserIdResult.data?.[0] ?? null;
       if (!teamMemberData && currentUser.email) {
         const teamByEmailResult = await supabase
           .from('team_members')
           .select('id, role, status, name')
           .eq('email', currentUser.email)
           .eq('status', 'active')
-          .maybeSingle();
+          .limit(1);
 
         if (teamByEmailResult.error) {
           console.error('Error fetching team member by email:', teamByEmailResult.error);
         }
-        teamMemberData = teamByEmailResult.data;
+        teamMemberData = teamByEmailResult.data?.[0] ?? null;
       }
 
       if (requestId !== roleFetchSequence.current) return;
 
-      const roleData = roleResult.data;
+      const roleData = roleResult.data?.[0] ?? null;
       setAppRole(roleData?.role ? roleData.role as AppRole : 'user');
 
       if (teamMemberData) {

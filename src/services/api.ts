@@ -1759,9 +1759,15 @@ export const api = {
       );
     }
 
-    const messageResults = await Promise.all(conversationBatches.map(p_conversation_ids =>
-      supabase.rpc('fetch_recent_chat_messages', { p_conversation_ids })
-    ));
+    const messageResults: Awaited<ReturnType<typeof supabase.rpc>>[] = [];
+    const rpcConcurrency = 5;
+    for (let index = 0; index < conversationBatches.length; index += rpcConcurrency) {
+      const batch = conversationBatches.slice(index, index + rpcConcurrency);
+      const results = await Promise.all(batch.map(p_conversation_ids =>
+        supabase.rpc('fetch_recent_chat_messages', { p_conversation_ids })
+      ));
+      messageResults.push(...results);
+    }
 
     const messages: DBMessage[] = [];
     for (const result of messageResults) {
