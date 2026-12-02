@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import { toast } from 'sonner'
@@ -201,6 +202,19 @@ export function useWikiReindexEmbeddings() {
         const { data, error } = await supabase.functions.invoke('wiki-ingest', {
           body: { action: 'reembed_missing' },
         })
+        if (error instanceof FunctionsHttpError) {
+          const response = error.context
+          if (
+            response instanceof Response &&
+            response.headers.get('content-type')?.includes('application/json')
+          ) {
+            const result = await response.clone().json()
+            if (typeof result?.error === 'string') {
+              throw new Error(result.error)
+            }
+          }
+          throw error
+        }
         if (error) throw error
         if (!data?.success) {
           throw new Error(data?.error || 'A reindexação não foi concluída.')
@@ -230,7 +244,7 @@ export function useWikiReindexEmbeddings() {
     },
     onError: (error: Error) => {
       console.error('[Wiki] Falha ao reindexar embeddings:', error)
-      toast.error(`Não foi possível reindexar a Wiki: ${error.message}`)
+      toast.error(`Não foi possível reindexar a Wiki: ${error.message}. Artigos já processados foram preservados; é seguro tentar novamente.`)
     },
   })
 }
